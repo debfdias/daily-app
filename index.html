@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Daily</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--line:#262a33;--fg:#e6e8ee;--mut:#8a90a0;--acc:#7aa2f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:140px}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none}
+input:focus{border-color:var(--acc)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:4px;padding:12px 10px calc(10px);border-bottom:1px solid var(--line)}
+header .nav{font-size:24px;padding:2px 10px;color:var(--mut)}
+#dateLabel{flex:1;text-align:center;font-weight:600}
+#dateLabel small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.hbtn{padding:6px 9px;border-radius:8px;color:var(--mut);font-size:14px}
+.hbtn:active{background:var(--card)}
+main{padding:8px 12px}
+h3{margin:18px 4px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.task{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:6px 0;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.chk{width:22px;height:22px;flex:none;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;font-size:14px;color:var(--bg)}
+.done>.row .chk,.sub.done .chk{background:var(--acc);border-color:var(--acc)}
+.done>.row .chk::after,.sub.done .chk::after{content:"✓"}
+.title{flex:1;min-width:0;word-break:break-word}
+.done>.row .title{color:var(--mut);text-decoration:line-through}
+.meta{color:var(--mut);font-size:12px;margin-left:6px}
+.details{padding:2px 12px 12px 44px;border-top:1px solid var(--line)}
+.sub{display:flex;align-items:center;gap:10px;padding:6px 0}
+.sub .chk{width:18px;height:18px;font-size:11px}
+.sub.done span{color:var(--mut);text-decoration:line-through}
+.sub span{flex:1}
+.x{color:var(--mut);padding:0 6px}
+.details input,.details select{width:100%;margin:6px 0}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.actions button{border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px;color:var(--mut)}
+.actions .danger{color:#f7768e}
+.empty{color:var(--mut);text-align:center;margin-top:40px}
+#add{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+#add #newTitle{grid-column:1/-1}
+#add button{background:var(--acc);color:var(--bg);border-radius:8px;padding:0 18px;font-weight:700;font-size:20px}
+.panel{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;padding:12px}
+.panel .top{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.panel .top input{flex:1}
+.line{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.line span{flex:1}
+.res{cursor:pointer}
+.res .date{color:var(--acc);font-size:12px}
+.btn{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.progress{font-size:13px;color:var(--mut);text-align:center;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <button class="nav" id="prev">‹</button>
+  <div id="dateLabel"></div>
+  <button class="nav" id="next">›</button>
+  <button class="hbtn" id="todayBtn">Today</button>
+  <button class="hbtn" id="searchBtn">Search</button>
+  <button class="hbtn" id="menuBtn">⋯</button>
+</header>
+<main id="list"></main>
+
+<form id="add" autocomplete="off">
+  <input id="newTitle" placeholder="Add a task…">
+  <select id="newProject"></select>
+  <select id="newRepeat">
+    <option value="none">Doesn't repeat</option>
+    <option value="daily">Every day</option>
+    <option value="weekdays">Weekdays</option>
+    <option value="monthly">Monthly (this day)</option>
+  </select>
+  <button>+</button>
+</form>
+
+<section class="panel" id="search" hidden>
+  <div class="top"><input id="q" placeholder="Search all tasks…"><button class="btn" data-close>Close</button></div>
+  <div id="results"></div>
+</section>
+
+<section class="panel" id="menu" hidden>
+  <div class="top"><b style="flex:1">Settings</b><button class="btn" data-close>Close</button></div>
+  <h3>Projects</h3>
+  <div id="projList"></div>
+  <form id="projForm" class="line"><input id="projName" placeholder="New project" style="flex:1"><input type="color" id="projColor" value="#9ece6a" style="width:48px;padding:2px"><button class="btn">Add</button></form>
+  <h3>Repeating tasks</h3>
+  <div id="recList"></div>
+  <h3>Backup</h3>
+  <div class="line"><button class="btn" id="exportBtn">Export JSON</button><button class="btn" id="importBtn">Import JSON</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+</section>
+
+<script>
+const KEY = 'daily.v1';
+let S = JSON.parse(localStorage.getItem(KEY) || 'null') ||
+  {projects: [{id: 'personal', name: 'Personal', color: '#7aa2f7'}], tasks: [], recurring: []};
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const today = () => iso(new Date());
+const addDays = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
+const dow = s => new Date(s + 'T12:00').getDay();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const proj = id => S.projects.find(p => p.id === id) || {id: '', name: 'No project', color: '#555'};
+const $ = id => document.getElementById(id);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+let cur = today();
+const open = new Set();
+
+// Create today's instances of repeating tasks
+function ensure(date) {
+  let changed = false;
+  for (const r of S.recurring) {
+    if (date < r.start || (r.end && date >= r.end)) continue;
+    if (r.freq === 'weekdays' && (dow(date) === 0 || dow(date) === 6)) continue;
+    if (r.freq === 'monthly') {
+      // Same day of month; short months fall back to their last day (e.g. 31 -> 30/28)
+      const d = new Date(date + 'T12:00'), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      if (d.getDate() !== Math.min(r.dom, last)) continue;
+    }
+    if ((r.skip || []).includes(date)) continue;
+    if (S.tasks.some(t => t.rid === r.id && t.date === date)) continue;
+    S.tasks.push({id: uid(), rid: r.id, title: r.title, project: r.project, date, done: false,
+      subs: (r.subs || []).map(title => ({id: uid(), title, done: false}))});
+    changed = true;
+  }
+  if (changed) save();
+}
+
+function taskHTML(t, showDate) {
+  const subsDone = t.subs.filter(s => s.done).length;
+  const meta = (t.rid ? '↻' : '') + (t.subs.length ? ` ${subsDone}/${t.subs.length}` : '');
+  let h = `<div class="task ${t.done ? 'done' : ''}" data-id="${t.id}">
+    <div class="row"><button class="chk" data-act="toggle"></button>
+    <div class="title" data-act="expand">${esc(t.title)}<span class="meta">${meta}</span></div></div>`;
+  if (open.has(t.id) && !showDate) {
+    h += '<div class="details">';
+    for (const s of t.subs) h += `<div class="sub ${s.done ? 'done' : ''}" data-sid="${s.id}">
+      <button class="chk" data-act="subtoggle"></button><span>${esc(s.title)}</span>
+      <button class="x" data-act="subdel">×</button></div>`;
+    h += `<input class="subin" placeholder="Add subtask + Enter">
+      <select data-act="setproj">${S.projects.map(p => `<option value="${p.id}" ${p.id === t.project ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}<option value="" ${!t.project ? 'selected' : ''}>No project</option></select>
+      <div class="actions">
+        <button data-act="rename">Rename</button>
+        ${t.rid ? '<button data-act="skip">Skip today</button><button data-act="stop" class="danger">Stop repeating</button>'
+                : '<button data-act="tomorrow">→ Tomorrow</button><button data-act="del" class="danger">Delete</button>'}
+      </div></div>`;
+  }
+  return h + '</div>';
+}
+
+function render() {
+  ensure(cur);
+  const d = new Date(cur + 'T12:00');
+  const diff = Math.round((d - new Date(today() + 'T12:00')) / 864e5);
+  const rel = {0: 'Today', 1: 'Tomorrow', '-1': 'Yesterday'}[diff] || '';
+  $('dateLabel').innerHTML = d.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}) + (rel ? `<small>${rel}</small>` : '');
+
+  const ts = S.tasks.filter(t => t.date === cur);
+  const groups = [...S.projects.map(p => p.id), ''];
+  let h = '';
+  for (const g of groups) {
+    const list = ts.filter(t => (proj(t.project).id) === g);
+    if (!list.length) continue;
+    list.sort((a, b) => a.done - b.done);
+    const p = proj(g);
+    h += `<h3><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</h3>` + list.map(t => taskHTML(t)).join('');
+  }
+  if (ts.length) h += `<div class="progress">${ts.filter(t => t.done).length} of ${ts.length} done</div>`;
+  $('list').innerHTML = h || '<p class="empty">No tasks for this day.</p>';
+
+  const sel = $('newProject'), keep = sel.value;
+  sel.innerHTML = S.projects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('') + '<option value="">No project</option>';
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+
+// Task actions
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.tagName === 'SELECT') return;
+  const tEl = el.closest('.task'); if (!tEl) return;
+  const t = S.tasks.find(x => x.id === tEl.dataset.id);
+  const sid = el.closest('.sub')?.dataset.sid;
+  const r = t.rid && S.recurring.find(x => x.id === t.rid);
+  switch (el.dataset.act) {
+    case 'toggle': t.done = !t.done; break;
+    case 'expand':
+      if (!$('search').hidden) { cur = t.date; open.add(t.id); $('search').hidden = true; break; }
+      open.has(t.id) ? open.delete(t.id) : open.add(t.id); break;
+    case 'subtoggle': { const s = t.subs.find(s => s.id === sid); s.done = !s.done; break; }
+    case 'subdel': {
+      const s = t.subs.find(s => s.id === sid);
+      t.subs = t.subs.filter(x => x.id !== sid);
+      if (r) r.subs = r.subs.filter(x => x !== s.title);
+      break;
+    }
+    case 'rename': {
+      const n = prompt('Rename task', t.title); if (!n) return;
+      t.title = n.trim(); if (r) r.title = t.title; break;
+    }
+    case 'tomorrow': t.date = addDays(t.date, 1); t.done = false; break;
+    case 'del': if (!confirm('Delete this task?')) return; S.tasks = S.tasks.filter(x => x !== t); break;
+    case 'skip': (r.skip = r.skip || []).push(t.date); S.tasks = S.tasks.filter(x => x !== t); break;
+    case 'stop':
+      if (!confirm('Stop repeating from this day on? Past days are kept.')) return;
+      r.end = t.date; S.tasks = S.tasks.filter(x => !(x.rid === r.id && x.date >= t.date)); break;
+  }
+  save(); render();
+});
+
+document.addEventListener('change', e => {
+  if (e.target.dataset.act !== 'setproj') return;
+  const t = S.tasks.find(x => x.id === e.target.closest('.task').dataset.id);
+  t.project = e.target.value;
+  const r = t.rid && S.recurring.find(x => x.id === t.rid); if (r) r.project = t.project;
+  save(); render();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.classList.contains('subin')) return;
+  const title = e.target.value.trim(); if (!title) return;
+  const t = S.tasks.find(x => x.id === e.target.closest('.task').dataset.id);
+  t.subs.push({id: uid(), title, done: false});
+  const r = t.rid && S.recurring.find(x => x.id === t.rid); if (r) r.subs.push(title);
+  save(); render();
+  document.querySelector(`.task[data-id="${t.id}"] .subin`)?.focus();
+});
+
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const title = $('newTitle').value.trim(); if (!title) return;
+  const project = $('newProject').value, freq = $('newRepeat').value;
+  if (freq === 'none') S.tasks.push({id: uid(), title, project, date: cur, done: false, subs: []});
+  else S.recurring.push({id: uid(), title, project, freq, start: cur, dom: +cur.slice(8), subs: [], skip: []});
+  $('newTitle').value = ''; $('newRepeat').value = 'none';
+  save(); render();
+};
+
+$('prev').onclick = () => { cur = addDays(cur, -1); render(); };
+$('next').onclick = () => { cur = addDays(cur, 1); render(); };
+$('todayBtn').onclick = () => { cur = today(); render(); };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { b.closest('.panel').hidden = true; render(); });
+
+// Search
+$('searchBtn').onclick = () => { $('search').hidden = false; $('q').value = ''; doSearch(); $('q').focus(); };
+$('q').oninput = doSearch;
+function doSearch() {
+  const q = $('q').value.trim().toLowerCase();
+  if (!q) { $('results').innerHTML = '<p class="empty">Type to search titles and subtasks.</p>'; return; }
+  const hits = S.tasks.filter(t => t.title.toLowerCase().includes(q) || t.subs.some(s => s.title.toLowerCase().includes(q)))
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 200);
+  $('results').innerHTML = hits.length ? hits.map(t =>
+    `<div class="res"><div class="date">${t.date} · ${esc(proj(t.project).name)}</div>${taskHTML(t, true)}</div>`).join('')
+    : '<p class="empty">No matches.</p>';
+}
+
+// Settings
+$('menuBtn').onclick = () => { $('menu').hidden = false; renderMenu(); };
+function renderMenu() {
+  $('projList').innerHTML = S.projects.map(p => `<div class="line"><span class="dot" style="background:${p.color}"></span><span>${esc(p.name)}</span><button class="x" data-pdel="${p.id}">Delete</button></div>`).join('');
+  const active = S.recurring.filter(r => !r.end);
+  $('recList').innerHTML = active.length ? active.map(r => `<div class="line"><span>${esc(r.title)}<br><small style="color:var(--mut)">${r.freq === 'daily' ? 'Every day' : r.freq === 'weekdays' ? 'Weekdays' : 'Monthly on day ' + r.dom} · ${esc(proj(r.project).name)}</small></span><button class="x" data-rstop="${r.id}">Stop</button></div>`).join('')
+    : '<p style="color:var(--mut)">None yet.</p>';
+}
+$('menu').addEventListener('click', e => {
+  const pd = e.target.dataset.pdel, rs = e.target.dataset.rstop;
+  if (pd && confirm('Delete project? Its tasks move to "No project".')) {
+    S.projects = S.projects.filter(p => p.id !== pd);
+    S.tasks.forEach(t => { if (t.project === pd) t.project = ''; });
+    S.recurring.forEach(r => { if (r.project === pd) r.project = ''; });
+  }
+  if (rs && confirm('Stop repeating from today?')) {
+    const r = S.recurring.find(x => x.id === rs); r.end = today();
+    S.tasks = S.tasks.filter(t => !(t.rid === rs && t.date >= r.end && !t.done));
+  }
+  save(); renderMenu();
+});
+$('projForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('projName').value.trim(); if (!name) return;
+  S.projects.push({id: uid(), name, color: $('projColor').value});
+  $('projName').value = ''; save(); renderMenu();
+};
+$('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}));
+  a.download = `daily-backup-${today()}.json`; a.click();
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.tasks) || !Array.isArray(d.projects)) throw 0;
+    if (!confirm('Replace all current data with this backup?')) return;
+    S = {recurring: [], ...d}; save(); renderMenu();
+  } catch { alert('Invalid backup file.'); }
+  e.target.value = '';
+};
+
+// Re-render when the app comes back to the foreground on a new day
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
