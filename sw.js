@@ -1,5 +1,5 @@
 // Network first, cache fallback: works offline and still picks up updates.
-const C = 'daily-v2';
+const C = 'daily-v5';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'])));
   self.skipWaiting();

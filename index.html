@@ -26,15 +26,16 @@ h3{margin:18px 4px 6px;font-size:13px;text-transform:uppercase;letter-spacing:.0
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
 .task{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:6px 0;overflow:hidden}
 .row{display:flex;align-items:center;gap:10px;padding:10px 12px}
-.chk{width:22px;height:22px;flex:none;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;font-size:14px;color:var(--bg)}
+.chk{width:22px;height:22px;flex:none;padding:0;border:2px solid var(--mut);border-radius:6px;display:flex;align-items:center;justify-content:center}
 .done>.row .chk,.sub.done .chk{background:var(--acc);border-color:var(--acc)}
-.done>.row .chk::after,.sub.done .chk::after{content:"✓"}
+.done>.row .chk::after,.sub.done .chk::after{content:"";width:5px;height:10px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.sub.done .chk::after{width:4px;height:8px;border-width:0 2px 2px 0}
 .title{flex:1;min-width:0;word-break:break-word}
 .done>.row .title{color:var(--mut);text-decoration:line-through}
-.meta{color:var(--mut);font-size:12px;margin-left:6px}
+.meta{display:inline-block;color:var(--mut);font-size:12px;margin-left:6px;line-height:1;vertical-align:middle;text-decoration:none}
 .details{padding:2px 12px 12px 44px;border-top:1px solid var(--line)}
 .sub{display:flex;align-items:center;gap:10px;padding:6px 0}
-.sub .chk{width:18px;height:18px;font-size:11px}
+.sub .chk{width:18px;height:18px}
 .sub.done span{color:var(--mut);text-decoration:line-through}
 .sub span{flex:1}
 .x{color:var(--mut);padding:0 6px}
@@ -134,9 +135,19 @@ function ensure(date) {
   if (changed) save();
 }
 
+// Carry unfinished one-off tasks from past days into today
+function rollover() {
+  const td = today(); let changed = false;
+  for (const t of S.tasks) {
+    if (t.rid || t.done || t.date >= td) continue;
+    t.since = t.since || t.date; t.date = td; changed = true;
+  }
+  if (changed) save();
+}
+
 function taskHTML(t, showDate) {
   const subsDone = t.subs.filter(s => s.done).length;
-  const meta = (t.rid ? '↻' : '') + (t.subs.length ? ` ${subsDone}/${t.subs.length}` : '');
+  const meta = (t.rid ? '↻' : '') + (t.subs.length ? ` ${subsDone}/${t.subs.length}` : '') + (t.since && !t.done ? ` ↪ since ${t.since.slice(5)}` : '');
   let h = `<div class="task ${t.done ? 'done' : ''}" data-id="${t.id}">
     <div class="row"><button class="chk" data-act="toggle"></button>
     <div class="title" data-act="expand">${esc(t.title)}<span class="meta">${meta}</span></div></div>`;
@@ -157,6 +168,7 @@ function taskHTML(t, showDate) {
 }
 
 function render() {
+  rollover();
   ensure(cur);
   const d = new Date(cur + 'T12:00');
   const diff = Math.round((d - new Date(today() + 'T12:00')) / 864e5);
@@ -190,7 +202,7 @@ document.addEventListener('click', e => {
   const sid = el.closest('.sub')?.dataset.sid;
   const r = t.rid && S.recurring.find(x => x.id === t.rid);
   switch (el.dataset.act) {
-    case 'toggle': t.done = !t.done; break;
+    case 'toggle': t.done = !t.done; if (t.done) t.doneOn = today(); break;
     case 'expand':
       if (!$('search').hidden) { cur = t.date; open.add(t.id); $('search').hidden = true; break; }
       open.has(t.id) ? open.delete(t.id) : open.add(t.id); break;
@@ -264,7 +276,7 @@ function doSearch() {
 // Settings
 $('menuBtn').onclick = () => { $('menu').hidden = false; renderMenu(); };
 function renderMenu() {
-  $('projList').innerHTML = S.projects.map(p => `<div class="line"><span class="dot" style="background:${p.color}"></span><span>${esc(p.name)}</span><button class="x" data-pdel="${p.id}">Delete</button></div>`).join('');
+  $('projList').innerHTML = S.projects.map(p => `<div class="line"><input type="color" value="${p.color}" data-pcolor="${p.id}" style="width:40px;padding:2px"><span>${esc(p.name)}</span><button class="x" data-pdel="${p.id}">Delete</button></div>`).join('');
   const active = S.recurring.filter(r => !r.end);
   $('recList').innerHTML = active.length ? active.map(r => `<div class="line"><span>${esc(r.title)}<br><small style="color:var(--mut)">${r.freq === 'daily' ? 'Every day' : r.freq === 'weekdays' ? 'Weekdays' : 'Monthly on day ' + r.dom} · ${esc(proj(r.project).name)}</small></span><button class="x" data-rstop="${r.id}">Stop</button></div>`).join('')
     : '<p style="color:var(--mut)">None yet.</p>';
@@ -281,6 +293,10 @@ $('menu').addEventListener('click', e => {
     S.tasks = S.tasks.filter(t => !(t.rid === rs && t.date >= r.end && !t.done));
   }
   save(); renderMenu();
+});
+$('menu').addEventListener('change', e => {
+  const id = e.target.dataset.pcolor; if (!id) return;
+  S.projects.find(p => p.id === id).color = e.target.value; save();
 });
 $('projForm').onsubmit = e => {
   e.preventDefault();
